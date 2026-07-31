@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editable Electronic Resume Template</title>
+  <style>
+:root {
+      --resume-blue: #1769aa;
+      --resume-blue-dark: #0d4f86;
+      --ink: #171717;
+      --muted: #4f5963;
+      --paper-width: 210mm;
+      --resume-font: "Times New Roman", "SimSun", "宋体", "Songti SC", serif;
+      --heading-font: "Times New Roman", "SimHei", "黑体", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { margin: 0; min-height: 100%; }
+
+    body {
+      background: #e8edf2;
+      color: var(--ink);
+      font-family: var(--resume-font);
+      padding: 76px 24px 40px;
+    }
+
+    .toolbar {
+      position: fixed;
+      z-index: 50;
+      top: 0;
+      left: 0;
+      right: 0;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: rgba(17, 42, 65, 0.96);
+      box-shadow: 0 3px 16px rgba(0, 0, 0, 0.18);
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+
+    .toolbar button {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 7px;
+      background: transparent;
+      color: #fff;
+      padding: 7px 14px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .toolbar button.primary {
+      background: #d9a441;
+      border-color: #d9a441;
+      color: #13283b;
+      font-weight: 700;
+    }
+
+    .toolbar .tip {
+      color: rgba(255, 255, 255, 0.74);
+      font-size: 12px;
+      margin-left: 6px;
+    }
+
+    .page-stage {
+      position: relative;
+      width: 100%;
+    }
+
+    .page-stack {
+      width: var(--paper-width);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      transform-origin: top left;
+    }
+
+    .resume-page {
+      width: var(--paper-width);
+      height: 297mm;
+      margin: 0;
+      padding: 9mm 11mm 12mm;
+      background: #fff;
+      box-shadow: 0 8px 34px rgba(19, 42, 64, 0.18);
+      font-size: 13.5px;
+      line-height: 1.42;
+      letter-spacing: 0.01em;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 第 1 页集中放置全部项目，并保留舒展、易读的行距。 */
+    .resume-page[data-page="1"] {
+      padding-top: 9mm;
+      font-size: 13.5px;
+      line-height: 1.42;
+    }
+
+    .resume-page[data-page="1"] .section { margin-top: 2mm; }
+    .resume-page[data-page="1"] .project { margin-bottom: 1.5mm; }
+    .resume-page[data-page="1"] .project-line { margin-top: 0.3mm; }
+    .resume-page[data-page="1"] .detail-list li { margin: 0.35mm 0; }
+
+    /* 各级标题：中文黑体加粗，英文和数字使用 Times New Roman 加粗。 */
+    .resume-page h1,
+    .resume-page h2,
+    .resume-page h3,
+    .resume-page .entry-heading,
+    .resume-page .project-head,
+    .resume-page .field-label,
+    .resume-page strong {
+      font-family: var(--heading-font);
+      font-weight: 700;
+    }
+
+    .resume-page::before {
+      content: "";
+      position: absolute;
+      inset: 9mm 11mm 12mm;
+      border: 1px dashed transparent;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    body.editing .resume-page {
+      outline: 2px solid var(--resume-blue);
+      outline-offset: 0;
+      box-shadow: 0 10px 36px rgba(23, 105, 170, 0.24);
+    }
+
+    body.editing .resume-page::before {
+      border-color: rgba(23, 105, 170, 0.32);
+    }
+
+    .page-number {
+      position: absolute;
+      left: 11mm;
+      right: 11mm;
+      bottom: 4mm;
+      text-align: center;
+      color: #8a929a;
+      font-family: var(--resume-font);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+    }
+
+    .resume-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 26mm;
+      gap: 5mm;
+      align-items: stretch;
+      margin-bottom: 1mm;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      min-height: 18mm;
+    }
+
+    .brand-lockup {
+      display: block;
+      width: 60mm;
+      height: 18mm;
+      overflow: visible;
+    }
+
+    .portrait {
+      width: 26mm;
+      height: 33mm;
+      object-fit: cover;
+      border: 1px solid #c8d1da;
+      background: #d9ecfb;
+      align-self: start;
+    }
+
+    .profile-fields {
+      display: grid;
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      gap: 1mm 8mm;
+      margin-top: 1.5mm;
+      font-size: 13.5px;
+    }
+
+    .field {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      gap: 2mm;
+      min-height: 5mm;
+      align-items: start;
+    }
+
+    .field-label { font-weight: 700; white-space: nowrap; }
+    .field-value { min-width: 20mm; }
+    .job-intention { line-height: 1.5; }
+
+    .section { margin-top: 2mm; position: relative; }
+
+    .section-title {
+      color: var(--resume-blue);
+      font-family: var(--heading-font);
+      font-size: 18.5px;
+      font-weight: 700;
+      line-height: 1.15;
+      padding: 0 0 0.5mm;
+      margin: 0 0 1.2mm;
+      border-bottom: 1.5px solid var(--resume-blue);
+      letter-spacing: 0.08em;
+    }
+
+    .entry { margin: 0 0 1.8mm; }
+
+    .entry-heading {
+      display: grid;
+      grid-template-columns: 34mm minmax(0, 1fr) 58mm;
+      gap: 3mm;
+      align-items: baseline;
+      font-size: 13.5px;
+    }
+
+    .entry-heading .date { white-space: nowrap; }
+    .entry-heading .center { text-align: center; font-weight: 700; }
+    .entry-heading .right { text-align: right; white-space: nowrap; }
+
+    .detail-list {
+      list-style: none;
+      padding: 0;
+      margin: 0.4mm 0 0;
+    }
+
+    .detail-list li {
+      position: relative;
+      padding-left: 8mm;
+      margin: 0.4mm 0;
+    }
+
+    .detail-list li::before {
+      content: "●";
+      position: absolute;
+      left: 1mm;
+      top: -0.05em;
+      font-size: 9px;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2mm 6mm;
+    }
+
+    .project {
+      display: grid;
+      grid-template-columns: 4mm minmax(0, 1fr);
+      gap: 1.5mm;
+      margin: 0 0 1.7mm;
+      position: relative;
+    }
+
+    .project-dot {
+      font-size: 10px;
+      line-height: 1.8;
+    }
+
+    .project-head {
+      display: grid;
+      grid-template-columns: 34mm minmax(0, 1fr) 20mm;
+      gap: 3mm;
+      align-items: baseline;
+      font-size: 13.5px;
+    }
+
+    .project-name { text-align: center; font-weight: 700; }
+    .project-role { text-align: right; font-weight: 700; white-space: nowrap; }
+    .project-line {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: start;
+      margin-top: 0.35mm;
+      text-align: justify;
+      position: relative;
+    }
+    .project-line strong { white-space: nowrap; }
+
+    /* 冒号后的正文独占第二列，手动回车和自动换行都与正文起点对齐。 */
+    .detail-list li:has(> strong + .editable),
+    .detail-grid > span:has(> strong + .editable),
+    .results-list li:has(> strong + .editable),
+    .skills-list li:has(> strong + .editable),
+    .summary-list li:has(> strong + .editable) {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .project-line > strong + .editable,
+    .detail-list li > strong + .editable,
+    .detail-grid > span > strong + .editable,
+    .results-list li > strong + .editable,
+    .skills-list li > strong + .editable,
+    .summary-list li > strong + .editable {
+      min-width: 0;
+    }
+
+    .results-list,
+    .skills-list,
+    .summary-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .results-list li,
+    .skills-list li {
+      position: relative;
+      padding-left: 8mm;
+      margin: 0.4mm 0;
+    }
+
+    .results-list li::before,
+    .skills-list li::before {
+      content: "●";
+      position: absolute;
+      left: 1mm;
+      top: -0.05em;
+      font-size: 9px;
+    }
+
+    .summary-list li { margin: 0.5mm 0; text-align: justify; position: relative; }
+
+    .editable:empty::after {
+      content: "请填写";
+      color: #929aa3;
+    }
+
+    body.editing .editable {
+      cursor: text;
+    }
+
+    body.editing .editable:hover {
+      outline: 1px dashed rgba(23, 105, 170, 0.45);
+      outline-offset: 1px;
+      background: rgba(255, 242, 170, 0.2);
+    }
+
+    body.editing .editable:focus {
+      outline: 2px solid var(--resume-blue);
+      background: #fffdf0;
+    }
+
+    [data-editor-control] { display: none; }
+
+    body.editing [data-editor-control] {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: absolute;
+      z-index: 30;
+    }
+
+    .section-editor-tools,
+    .list-editor-tools,
+    .project-editor-tools {
+      gap: 3px;
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+
+    .section-editor-tools { top: 0; right: 0; }
+    .project-editor-tools { top: -14px; right: 0; }
+    .list-editor-tools {
+      right: 0;
+      transform: translateY(-100%);
+    }
+
+    .editor-button {
+      border: 1px solid #7fa8ca;
+      border-radius: 4px;
+      background: #eef7ff;
+      color: #14598d;
+      padding: 0 5px;
+      font-size: 9px;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+
+    .editor-button.danger {
+      border-color: #d99b9b;
+      background: #fff1f1;
+      color: #a23131;
+    }
+
+    .line-delete,
+    .item-delete {
+      top: 0;
+      right: -39px;
+      margin: 0;
+    }
+
+    @media (max-width: 850px) {
+      body { padding: 70px 0 24px; overflow-x: hidden; }
+      .toolbar { justify-content: flex-start; overflow-x: auto; }
+      .toolbar .tip { display: none; }
+      .page-stage { width: 100%; overflow: hidden; }
+      .page-stack { position: absolute; top: 0; left: 0; margin: 0; }
+    }
+
+    @page { size: A4 portrait; margin: 0; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar { display: none !important; }
+      .page-stage { width: auto !important; height: auto !important; overflow: visible !important; }
+      .page-stack {
+        width: 210mm !important;
+        display: block !important;
+        margin: 0 !important;
+        transform: none !important;
+      }
+      .resume-page {
+        position: static !important;
+        width: 210mm !important;
+        height: 297mm !important;
+        padding: 9mm 11mm 12mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        transform: none !important;
+        overflow: hidden !important;
+        break-after: page;
+        page-break-after: always;
+      }
+      .resume-page:last-child { break-after: auto; page-break-after: auto; }
+      .resume-page[data-page="1"] { padding-top: 9mm !important; }
+      .resume-page::before { display: none !important; }
+      [data-editor-control] { display: none !important; }
+    }
+  </style>
+</head>
+<body class="">
+  <div class="toolbar" aria-label="简历编辑工具">
+    <button type="button" class="primary" id="edit-button">开始编辑</button>
+    <button type="button" id="save-button">下载修改后的 HTML</button>
+    <button type="button" id="print-button">打印 / 导出 PDF</button>
+    <span class="tip">编辑时可增删项目、内容行和列表条目；Ctrl+S 可下载 HTML</span>
+  </div>
+
+  <div class="page-stage" id="page-stage">
+    <div class="page-stack" id="page-stack">
+    <main class="resume-page" data-page="1">
+      <header class="resume-header">
+        <div>
+          <div class="brand">
+            <img class="brand-lockup" src="assets/logo-placeholder.svg" alt="学校标志与名称">
+          </div>
+
+          <div class="profile-fields">
+            <div>
+              <div class="field"><span class="field-label">姓名：</span><span class="field-value editable">姓名 / Your Name</span></div>
+              <div class="field"><span class="field-label">电话：</span><span class="field-value editable">138-0000-0000</span></div>
+              <div class="field"><span class="field-label">邮箱：</span><span class="field-value editable">name@example.com</span></div>
+            </div>
+            <div>
+              <div class="field"><span class="field-label">政治面貌：</span><span class="field-value editable">请填写</span></div>
+              <div class="field"><span class="field-label">出生年月：</span><span class="field-value editable">请填写</span></div>
+              <div class="field"><span class="field-label">求职意向：</span><span class="field-value editable job-intention">请填写目标城市与岗位方向</span></div>
+            </div>
+          </div>
+        </div>
+        <img class="portrait" src="assets/avatar-placeholder.svg" alt="个人照片">
+      </header>
+
+      <section class="section">
+        <h2 class="section-title">教育背景</h2>
+        <article class="entry">
+          <div class="entry-heading">
+            <span class="date editable">20XX.09–至今</span>
+            <span class="center editable">学校名称</span>
+            <span class="right editable">专业名称｜硕士</span>
+          </div>
+          <ul class="detail-list">
+            <li><strong>研究方向：</strong><span class="editable">岩石力学与地质力学、裂缝扩展与压裂优化、压裂酸化和储层改造</span></li>
+            <li><strong>担任职务：</strong><span class="editable">请填写硕士阶段担任的学生工作、课题组或团队职务</span></li>
+          </ul>
+        </article>
+
+        <article class="entry">
+          <div class="entry-heading">
+            <span class="date editable">20XX.09–20XX.06</span>
+            <span class="center editable">学校名称</span>
+            <span class="right editable">专业名称｜学士</span>
+          </div>
+          <ul class="detail-list">
+            <li><strong>专业方向：</strong><span class="editable">油气田开发</span></li>
+            <li><strong>专业课程：</strong><span class="editable">采油工程、天然气工程、岩石力学</span></li>
+            <li><strong>担任职务：</strong><span class="editable">请填写本科阶段担任的学生工作、班级或社团职务</span></li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section" data-project-section="">
+        <h2 class="section-title">项目 / 科研经历</h2>
+
+        <article class="project">
+          <span class="project-dot">●</span>
+          <div>
+            <div class="project-head">
+              <span class="editable">20XX.XX–至今</span>
+              <span class="project-name editable">岩石力学参数预测与地质力学评价</span>
+              <span class="project-role editable">负责人</span>
+            </div>
+            <div class="project-line"><strong>项目内容：</strong><span class="editable">融合测井、岩心实验与现场资料，开展岩石力学参数预测、地应力评价和井壁稳定性分析。</span></div>
+            <div class="project-line"><strong>主要工作：</strong><span class="editable">利用 Stacking、XGBoost 等模型预测静态杨氏模量、泊松比与抗压强度；完成动静态参数校正，并结合 SHAP 解释预测结果。</span></div>
+          </div>
+        </article>
+
+        <article class="project">
+          <span class="project-dot">●</span>
+          <div>
+            <div class="project-head">
+              <span class="editable">20XX.XX–20XX.XX</span>
+              <span class="project-name editable">裂缝扩展与压裂参数优化研究</span>
+              <span class="project-role editable">参与人</span>
+            </div>
+            <div class="project-line"><strong>项目内容：</strong><span class="editable">围绕水力裂缝起裂、扩展、转向及粗糙壁面导流机理，开展裂缝几何建模与施工响应识别。</span></div>
+            <div class="project-line"><strong>主要工作：</strong><span class="editable">分析应力阴影效应，优化簇间距、射孔参数与排量；利用 LSTM / GRU 识别施工压力响应特征，辅助判断裂缝扩展阶段。</span></div>
+          </div>
+        </article>
+
+        <article class="project">
+          <span class="project-dot">●</span>
+          <div>
+            <div class="project-head">
+              <span class="editable">20XX.XX–20XX.XX</span>
+              <span class="project-name editable">压裂酸化与储层改造效果评价</span>
+              <span class="project-role editable">参与人</span>
+            </div>
+            <div class="project-line"><strong>主要工作：</strong><span class="editable">建立酸岩反应动力学和改造前后渗流能力变化模型，分析酸液浓度、温度与矿物组成对反应速率的影响，并结合 ECLIPSE / Kinetix 开展效果模拟。</span></div>
+          </div>
+        </article>
+
+        <article class="project">
+          <span class="project-dot">●</span>
+          <div>
+            <div class="project-head">
+              <span class="editable">20XX.XX–20XX.XX</span>
+              <span class="project-name editable">机器学习与储层参数预测</span>
+              <span class="project-role editable">参与人</span>
+            </div>
+            <div class="project-line"><strong>主要工作：</strong><span class="editable">融合测井、岩心与生产动态数据，完成异常值处理、缺失值填补、特征工程和相关性分析，利用 RF、XGBoost、LightGBM 等模型预测储层参数。</span></div>
+          </div>
+        </article>
+
+        <article class="project">
+          <span class="project-dot">●</span>
+          <div>
+            <div class="project-head">
+              <span class="editable">20XX.XX–20XX.XX</span>
+              <span class="project-name editable">结构化数据处理与实验分析</span>
+              <span class="project-role editable">参与人</span>
+            </div>
+            <div class="project-line"><strong>主要工作：</strong><span class="editable">对测井数据、XRD 矿物组成、岩石力学应力应变曲线及酸岩反应速率数据进行清洗、标准化、结构化整理与可视化分析。</span></div>
+          </div>
+        </article>
+
+        <article class="project">
+          <span class="project-dot">●</span>
+          <div>
+            <div class="project-head">
+              <span class="editable">20XX.XX–20XX.XX</span>
+              <span class="project-name editable">脆性评价与甜点预测</span>
+              <span class="project-role editable">参与人</span>
+            </div>
+            <div class="project-line"><strong>主要工作：</strong><span class="editable">综合矿物组成、弹性参数、储层物性、含油气性与地应力条件，构建多属性评价模型，识别高可压性甜点段并解释主要控制因素。</span></div>
+          </div>
+        </article>
+
+        <article class="project">
+          <span class="project-dot">●</span>
+          <div>
+            <div class="project-head">
+              <span class="editable">20XX.XX–20XX.XX</span>
+              <span class="project-name editable">测井数据综合解释与储层评价</span>
+              <span class="project-role editable">参与人</span>
+            </div>
+            <div class="project-line"><strong>主要工作：</strong><span class="editable">整理自然伽马、电阻率、声波时差与密度等测井曲线，开展岩性识别、孔隙度计算、储层分层与物性综合评价。</span></div>
+          </div>
+        </article>
+
+        <article class="project">
+          <span class="project-dot">●</span>
+          <div>
+            <div class="project-head">
+              <span class="editable">20XX.XX–20XX.XX</span>
+              <span class="project-name editable">酸岩反应速率实验研究</span>
+              <span class="project-role editable">参与人</span>
+            </div>
+            <div class="project-line"><strong>主要工作：</strong><span class="editable">分析酸液浓度、温度、矿物组成和反应级数对溶蚀速率的影响，整理实验数据并建立酸岩反应动力学关系。</span></div>
+          </div>
+        </article>
+
+      </section>
+      <div class="page-number">第 1 页 / 共 2 页</div>
+    </main>
+
+    <main class="resume-page" data-page="2">
+      <section class="section">
+        <h2 class="section-title">科研成果</h2>
+        <ul class="results-list">
+          <li><strong>论文：</strong><span class="editable">请填写论文题目、期刊或会议名称、作者顺序、收录情况及发表时间</span></li>
+          <li><strong>专利：</strong><span class="editable">请填写专利名称、专利类型、发明人顺序、申请号或授权情况</span></li>
+          <li><strong>软著：</strong><span class="editable">请填写软件名称、本人排序、登记号及登记时间</span></li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">荣誉奖励</h2>
+        <ul class="results-list">
+          <li><strong>奖学金：</strong><span class="editable">请填写奖学金名称、等级及获奖时间</span></li>
+          <li><strong>荣誉称号：</strong><span class="editable">请填写优秀学生、优秀学生干部或其他荣誉称号</span></li>
+          <li><strong>竞赛获奖：</strong><span class="editable">请填写竞赛名称、奖项等级、本人角色及获奖时间</span></li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">技能能力</h2>
+        <ul class="skills-list">
+          <li><strong>编程与数据分析：</strong><span class="editable">熟练掌握 Python、MATLAB，Origin等软件<br>具备数据清洗、特征工程、机器学习建模与结果可视化能力。</span></li>
+          <li><strong>专业软件：</strong><span class="editable">熟悉 ECLIPSE、CMG、Petrel、Kinetix、F3D，了解 Fluent、EDFM 等模拟方法。</span></li>
+          <li><strong>专业能力：</strong><span class="editable">掌握油藏工程、钻完井工程、储层改造、岩石力学与酸岩反应分析基础。</span></li>
+          
+        <li><strong class="editable">办公能力：</strong><span class="editable">熟练掌握Office套件，能熟练使用VBA和内嵌函数。</span></li><li><strong class="editable">语言能力：</strong><span class="editable">CET6、口语较好，能进行较为流利的<span style="letter-spacing: 0.135px;">日常交流</span>。</span></li></ul>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">个人概述</h2>
+        <ul class="summary-list">
+          <li><strong>关于科研与项目：</strong><span class="editable">研究方向聚焦油气田开发、岩石力学和储层增产改造，具备数据分析、工程建模、结果解释与技术报告撰写能力，能够独立推进项目任务。<br><br></span></li>
+          <li><strong>关于协作与沟通：</strong><span class="editable">做事认真负责，注重数据准确性和结果表达，具备良好的团队协作、沟通汇报和持续改进意识。<br><br></span></li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">兴趣爱好</h2>
+        <ul class="results-list">
+          <li><strong>体育运动：</strong><span class="editable">请填写跑步、球类、健身或其他体育爱好</span></li>
+          <li><strong>阅读学习：</strong><span class="editable">请填写专业阅读、技术学习或长期关注的领域</span></li>
+          <li><strong>其他兴趣：</strong><span class="editable">请填写摄影、音乐、旅行、志愿服务或其他个人爱好</span></li>
+        </ul>
+      </section>
+      <div class="page-number">第 2 页 / 共 2 页</div>
+    </main>
+    </div>
+  </div>
+
+  <script>
+    const editButton = document.getElementById('edit-button');
+    const saveButton = document.getElementById('save-button');
+    const printButton = document.getElementById('print-button');
+    const pageStage = document.getElementById('page-stage');
+    const pageStack = document.getElementById('page-stack');
+
+    function getEditableElements() {
+      return [...document.querySelectorAll('.editable')];
+    }
+
+    function createEditorButton(label, className, handler) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.className = `editor-button ${className || ''}`.trim();
+      button.dataset.editorControl = 'true';
+      button.contentEditable = 'false';
+      button.addEventListener('click', handler);
+      return button;
+    }
+
+    function enhanceProjectLine(line) {
+      if (line.dataset.editorEnhanced === 'true') return;
+      line.dataset.editorEnhanced = 'true';
+      const removeButton = createEditorButton('删除此行', 'danger line-delete', () => {
+        line.remove();
+        fitPageToViewport();
+      });
+      line.appendChild(removeButton);
+    }
+
+    function enhanceProject(project) {
+      if (project.dataset.editorEnhanced === 'true') return;
+      project.dataset.editorEnhanced = 'true';
+      const content = project.querySelector(':scope > div');
+      if (!content) return;
+
+      project.querySelectorAll('.project-line').forEach(enhanceProjectLine);
+
+      const tools = document.createElement('div');
+      tools.className = 'project-editor-tools';
+      tools.dataset.editorControl = 'true';
+      tools.appendChild(createEditorButton('＋增加项目内容', '', () => {
+        const line = document.createElement('div');
+        line.className = 'project-line';
+        line.innerHTML = '<strong class="editable">补充内容：</strong><span class="editable">请填写具体工作内容</span>';
+        content.insertBefore(line, tools);
+        enhanceProjectLine(line);
+        setEditing(true);
+      }));
+      tools.appendChild(createEditorButton('删除整个项目', 'danger', () => {
+        if (window.confirm('确定删除这个项目吗？')) {
+          project.remove();
+          fitPageToViewport();
+        }
+      }));
+      content.appendChild(tools);
+    }
+
+    function createBlankProject() {
+      const project = document.createElement('article');
+      project.className = 'project';
+      project.innerHTML = `
+        <span class="project-dot">●</span>
+        <div>
+          <div class="project-head">
+            <span class="editable">20XX.XX–20XX.XX</span>
+            <span class="project-name editable">请填写项目名称</span>
+            <span class="project-role editable">参与人</span>
+          </div>
+          <div class="project-line"><strong>主要工作：</strong><span class="editable">请填写具体工作内容</span></div>
+        </div>`;
+      return project;
+    }
+
+    function enhanceListItem(item) {
+      if (item.dataset.editorEnhanced === 'true') return;
+      item.dataset.editorEnhanced = 'true';
+      item.appendChild(createEditorButton('删除', 'danger item-delete', () => {
+        item.remove();
+        fitPageToViewport();
+      }));
+    }
+
+    function enhanceEditableList(list) {
+      if (list.dataset.editorEnhanced === 'true') return;
+      list.dataset.editorEnhanced = 'true';
+      [...list.children].forEach(enhanceListItem);
+
+      const tools = document.createElement('div');
+      tools.className = 'list-editor-tools';
+      tools.dataset.editorControl = 'true';
+      tools.appendChild(createEditorButton('＋增加条目', '', () => {
+        const item = document.createElement('li');
+        item.innerHTML = '<strong class="editable">新增条目：</strong><span class="editable">请填写内容</span>';
+        list.appendChild(item);
+        enhanceListItem(item);
+        setEditing(true);
+      }));
+      list.insertAdjacentElement('afterend', tools);
+    }
+
+    function setupEditorControls() {
+      document.querySelectorAll('[data-project-section]').forEach(projectSection => {
+        if (projectSection.querySelector(':scope > .section-editor-tools')) return;
+        const tools = document.createElement('div');
+        tools.className = 'section-editor-tools';
+        tools.dataset.editorControl = 'true';
+        tools.appendChild(createEditorButton('＋在本页新增项目', '', () => {
+          const project = createBlankProject();
+          projectSection.appendChild(project);
+          enhanceProject(project);
+          setEditing(true);
+        }));
+        projectSection.querySelector('.section-title').insertAdjacentElement('afterend', tools);
+      });
+
+      document.querySelectorAll('.project').forEach(enhanceProject);
+      document.querySelectorAll('ul.detail-list, ul.results-list, ul.skills-list, ul.summary-list').forEach(enhanceEditableList);
+    }
+
+    function setEditing(enabled) {
+      setupEditorControls();
+      document.body.classList.toggle('editing', enabled);
+      getEditableElements().forEach(element => {
+        element.contentEditable = enabled ? 'true' : 'false';
+        element.spellcheck = false;
+      });
+      editButton.textContent = enabled ? '结束编辑' : '开始编辑';
+      fitPageToViewport();
+    }
+
+    function fitPageToViewport() {
+      if (window.matchMedia('(max-width: 850px)').matches) {
+        const pageWidth = pageStack.offsetWidth;
+        const scale = Math.min(1, pageStage.clientWidth / pageWidth);
+        const left = Math.max(0, (pageStage.clientWidth - pageWidth * scale) / 2);
+        pageStack.style.transform = `scale(${scale})`;
+        pageStack.style.left = `${left}px`;
+        pageStage.style.height = `${pageStack.offsetHeight * scale}px`;
+      } else {
+        pageStack.style.removeProperty('transform');
+        pageStack.style.removeProperty('left');
+        pageStage.style.removeProperty('height');
+      }
+    }
+
+    function downloadHtml() {
+      setEditing(false);
+      const cleanDocument = document.documentElement.cloneNode(true);
+      cleanDocument.querySelectorAll('[data-editor-control]').forEach(element => element.remove());
+      cleanDocument.querySelectorAll('[data-editor-enhanced]').forEach(element => element.removeAttribute('data-editor-enhanced'));
+      cleanDocument.querySelector('body').classList.remove('editing');
+      cleanDocument.querySelectorAll('[contenteditable], [spellcheck]').forEach(element => {
+        element.removeAttribute('contenteditable');
+        element.removeAttribute('spellcheck');
+      });
+      const source = '<!DOCTYPE html>\n' + cleanDocument.outerHTML;
+      const blob = new Blob([source], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'electronic-resume-edited.html';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    editButton.addEventListener('click', () => setEditing(!document.body.classList.contains('editing')));
+    saveButton.addEventListener('click', downloadHtml);
+    printButton.addEventListener('click', () => {
+      setEditing(false);
+      window.print();
+    });
+    setupEditorControls();
+    window.addEventListener('resize', fitPageToViewport);
+    window.addEventListener('load', () => {
+      setupEditorControls();
+      fitPageToViewport();
+    });
+    window.addEventListener('beforeprint', () => setEditing(false));
+    document.addEventListener('keydown', event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        downloadHtml();
+      }
+    });
+  </script>
+
+
+
+</body></html>
